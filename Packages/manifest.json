@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "com.google.xr.cardboard": "https://github.com/googlevr/cardboard-xr-plugin.git",
     "com.unity.ai.assistant": "2.23.0-pre.1",
     "com.unity.ai.inference": "2.6.1",
     "com.unity.collab-proxy": "2.14.0",

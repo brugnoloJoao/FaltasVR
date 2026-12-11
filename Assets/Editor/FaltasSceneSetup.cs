@@ -174,26 +174,51 @@ public static class FaltasSceneSetup
 
         var ball = FindRoot(scene, "Bola");
         var keeper = FindRoot(scene, "Goleiro");
+        var barrierRoot = FindRoot(scene, "Barreira");
         var goal = FindRoot(scene, "Gol");
         var manager = FindRoot(scene, "GameManager");
         var player = FindRoot(scene, "Player");
+        var field = FindRoot(scene, "Campo");
         var camera = player != null ? FindRecursive(player.transform, "Main Camera") : null;
         var scoreboard = camera != null ? FindChild(camera, "Placar") : null;
         var message = camera != null ? FindChild(camera, "Mensagem") : null;
         var pointsRoot = FindRoot(scene, "PontosPowerUp");
         int interactiveLayer = LayerMask.NameToLayer("Interactive");
 
-        if (ball == null || keeper == null || goal == null || manager == null || camera == null || scoreboard == null || message == null || pointsRoot == null)
+        if (ball == null || keeper == null || barrierRoot == null || goal == null || manager == null || player == null || field == null || camera == null || scoreboard == null || message == null || pointsRoot == null)
             throw new System.Exception("Falta algum objeto necessário da cena para configurar o GameManager da parte 8.");
         if (interactiveLayer < 0) throw new System.Exception("A Layer Interactive precisa existir antes da parte 8.");
 
+        RemoverMalhasVisuaisAntigas(barrierRoot.transform);
+        RemoverMalhasVisuaisAntigas(keeper.transform);
+
         var ballLogic = ball.GetComponent<VRBola>() ?? ball.AddComponent<VRBola>();
+        var accuracyIndicator = ball.GetComponent<IndicadorPrecisaoVR>() ?? ball.AddComponent<IndicadorPrecisaoVR>();
+        var soccerBallPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Soccer Ball/Prefabs/Soccer Ball.prefab");
+        if (soccerBallPrefab != null)
+        {
+            ball.GetComponent<MeshFilter>().sharedMesh = soccerBallPrefab.GetComponent<MeshFilter>().sharedMesh;
+            ball.GetComponent<MeshRenderer>().sharedMaterials = soccerBallPrefab.GetComponent<MeshRenderer>().sharedMaterials;
+            var ballCollider = ball.GetComponent<SphereCollider>();
+            if (ballCollider != null) ballCollider.radius = 0.11f;
+            ball.transform.localScale = Vector3.one;
+        }
         var keeperLogic = keeper.GetComponent<VRGoleiro>() ?? keeper.AddComponent<VRGoleiro>();
         var gaze = camera.GetComponent<VRGazeInteractor>() ?? camera.gameObject.AddComponent<VRGazeInteractor>();
+        var strengthBar = camera.GetComponent<BarraForcaVR>() ?? camera.gameObject.AddComponent<BarraForcaVR>();
+        var startMenu = camera.GetComponent<MenuInicialVR>() ?? camera.gameObject.AddComponent<MenuInicialVR>();
         var gazeProperties = new SerializedObject(gaze);
         gazeProperties.FindProperty("maxDistance").floatValue = 30f;
         gazeProperties.FindProperty("interactiveLayers").intValue = 1 << interactiveLayer;
         gazeProperties.ApplyModifiedPropertiesWithoutUndo();
+
+        var forceProperties = new SerializedObject(strengthBar);
+        forceProperties.FindProperty("velocidadeOscilacao").floatValue = 2f;
+        forceProperties.ApplyModifiedPropertiesWithoutUndo();
+
+        var accuracyProperties = new SerializedObject(accuracyIndicator);
+        accuracyProperties.FindProperty("velocidadeOscilacao").floatValue = 2.4f;
+        accuracyProperties.ApplyModifiedPropertiesWithoutUndo();
 
         var powerUps = new[]
         {
@@ -218,10 +243,26 @@ public static class FaltasSceneSetup
         properties.FindProperty("bola").objectReferenceValue = ballLogic;
         properties.FindProperty("goleiro").objectReferenceValue = keeperLogic;
         properties.FindProperty("gol").objectReferenceValue = goal.transform;
+        properties.FindProperty("barraForca").objectReferenceValue = strengthBar;
+        properties.FindProperty("indicadorPrecisao").objectReferenceValue = accuracyIndicator;
+        properties.FindProperty("menuInicial").objectReferenceValue = startMenu;
+        properties.FindProperty("personagemPersonalizadoPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Lightning Poly/Football Essentials 3D/Prefabs/Character.prefab");
+        properties.FindProperty("jogador").objectReferenceValue = player.transform;
+        properties.FindProperty("limitesCampo").objectReferenceValue = field.GetComponent<Renderer>();
         properties.FindProperty("cameraVR").objectReferenceValue = camera;
         properties.FindProperty("placarTexto").objectReferenceValue = scoreboard.GetComponent<TextMeshPro>();
         properties.FindProperty("mensagemTexto").objectReferenceValue = message.GetComponent<TextMeshPro>();
-        properties.FindProperty("barreira").objectReferenceValue = FindRoot(scene, "Barreira");
+        properties.FindProperty("barreira").objectReferenceValue = barrierRoot;
+        properties.FindProperty("multiplicadorForte").floatValue = 3f;
+        properties.FindProperty("velocidadeBase").floatValue = 24f;
+        properties.FindProperty("margemAlturaAcimaGolChuteForte").floatValue = 6f;
+        properties.FindProperty("distanciaMinimaBatedorGol").floatValue = 17f;
+        properties.FindProperty("distanciaMaximaBatedorGol").floatValue = 23f;
+        properties.FindProperty("distanciaJogadorBola").floatValue = 3f;
+        properties.FindProperty("margemLimiteCampo").floatValue = 0.75f;
+        properties.FindProperty("desvioMaximoHorizontalPrecisao").floatValue = 2f;
+        properties.FindProperty("desvioAdicionalChuteForte").floatValue = 1f;
+        properties.FindProperty("chancePuloDaForcaNoChute").floatValue = 0.2f;
 
         var prefabArray = properties.FindProperty("powerUpPrefabs");
         prefabArray.arraySize = powerUps.Length;
@@ -250,9 +291,6 @@ public static class FaltasSceneSetup
 
         EnsureAssetFolder("Assets/Prefabs");
         EnsureFolder(MaterialFolder);
-        int interactiveLayer = LayerMask.NameToLayer("Interactive");
-        if (interactiveLayer < 0) throw new System.Exception("A Layer Interactive precisa existir antes da parte 11.");
-
         CreatePowerUpPrefab("PowerUp_GolDuplo", TipoPowerUp.GolDuplo, new Color(1f, 0.5f, 0.05f), AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX_Coleta.prefab"));
         CreatePowerUpPrefab("PowerUp_BarreiraSome", TipoPowerUp.BarreiraSome, new Color(0.75f, 0.2f, 1f), AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX_Coleta.prefab"));
         CreatePowerUpPrefab("PowerUp_MiraAssistida", TipoPowerUp.MiraAssistida, new Color(0.1f, 0.9f, 0.9f), AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/VFX_Coleta.prefab"));
@@ -282,52 +320,23 @@ public static class FaltasSceneSetup
         player.transform.position = new Vector3(0f, 1.6f, -3f);
         var barrierMotion = barrier.GetComponent<BarreiraMovel>() ?? barrier.AddComponent<BarreiraMovel>();
         var barrierMotionProperties = new SerializedObject(barrierMotion);
+        barrierMotionProperties.FindProperty("bola").objectReferenceValue = ball.GetComponent<Rigidbody>();
+        barrierMotionProperties.FindProperty("gol").objectReferenceValue = goal.transform;
+        barrierMotionProperties.FindProperty("distanciaDaBola").floatValue = 9.15f;
         barrierMotionProperties.FindProperty("amplitude").floatValue = 0.75f;
         barrierMotionProperties.FindProperty("velocidade").floatValue = 0.7f;
+        barrierMotionProperties.FindProperty("chancePulo").floatValue = 0.35f;
+        barrierMotionProperties.FindProperty("alturaPulo").floatValue = 1.1f;
+        barrierMotionProperties.FindProperty("duracaoPulo").floatValue = 0.5f;
+        barrierMotionProperties.FindProperty("distanciaDeteccaoPulo").floatValue = 2.5f;
         barrierMotionProperties.ApplyModifiedPropertiesWithoutUndo();
-
-        var marks = GetOrCreateRoot(scene, "MarcasFalta");
-        marks.transform.position = Vector3.zero;
-        var ballLogic = ball.GetComponent<VRBola>() ?? ball.AddComponent<VRBola>();
-        var foulLineZ = new[] { 0f, 3f, 6f };
-        for (int i = 0; i < foulLineZ.Length; i++)
-        {
-            int number = i + 1;
-            string markName = "MarcaFalta_" + number.ToString("00");
-            string destinationName = "DestinoFalta_" + number.ToString("00");
-            var marker = GetOrCreatePrimitive(marks.transform, markName, PrimitiveType.Cylinder);
-            marker.transform.SetParent(marks.transform, false);
-            marker.transform.localPosition = new Vector3(2.8f, 0.06f, foulLineZ[i]);
-            marker.transform.localScale = new Vector3(0.65f, 0.04f, 0.65f);
-            marker.layer = interactiveLayer;
-            marker.GetComponent<Renderer>().sharedMaterial = Material("MarcaFalta_" + number.ToString("00"), new Color(0.9f, 0.8f, 0.1f));
-            var markerCollider = marker.GetComponent<Collider>();
-            markerCollider.isTrigger = false;
-
-            var destination = FindChild(marks.transform, destinationName);
-            if (destination == null)
-            {
-                destination = new GameObject(destinationName);
-                destination.transform.SetParent(marks.transform, false);
-            }
-            destination.transform.localPosition = new Vector3(0f, 1.6f, foulLineZ[i] - 3f);
-            destination.transform.localRotation = Quaternion.identity;
-            destination.transform.localScale = Vector3.one;
-
-            var teleport = marker.GetComponent<VRTeleportPoint>() ?? marker.AddComponent<VRTeleportPoint>();
-            var teleportProperties = new SerializedObject(teleport);
-            teleportProperties.FindProperty("player").objectReferenceValue = player.transform;
-            teleportProperties.FindProperty("destination").objectReferenceValue = destination.transform;
-            teleportProperties.FindProperty("posicaoBola").vector3Value = new Vector3(0f, 0.15f, foulLineZ[i]);
-            teleportProperties.ApplyModifiedPropertiesWithoutUndo();
-        }
 
         EditorSceneManager.MarkSceneDirty(scene);
         WireGameManagerPart8();
         EditorSceneManager.SaveScene(scene);
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
-        Debug.Log("Faltas_VR: 3 posições selecionáveis, 3 power-ups de evolução, goleiro com mergulho e barreira móvel configurados para a parte 11.");
+        Debug.Log("Faltas_VR: cobranças em posições aleatórias, power-ups de evolução, goleiro com mergulho e barreira móvel configurados para a parte 11.");
     }
 
     [MenuItem("Tools/Faltas VR/Resolve Common Problems Part 10")]
@@ -476,6 +485,17 @@ public static class FaltasSceneSetup
         point.transform.localPosition = position;
         point.transform.localRotation = Quaternion.identity;
         point.transform.localScale = Vector3.one;
+    }
+
+    private static void RemoverMalhasVisuaisAntigas(Transform raiz)
+    {
+        Renderer[] renderers = raiz.GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < renderers.Length; i++)
+            renderers[i].enabled = false;
+
+        MeshFilter[] malhas = raiz.GetComponentsInChildren<MeshFilter>(true);
+        for (int i = 0; i < malhas.Length; i++)
+            malhas[i].sharedMesh = null;
     }
 
     private static void EnsureAssetFolder(string path)

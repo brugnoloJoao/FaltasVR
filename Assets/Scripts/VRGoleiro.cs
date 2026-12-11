@@ -4,31 +4,35 @@ using UnityEngine;
 public class VRGoleiro : MonoBehaviour
 {
     [SerializeField] private float amplitude = 2.8f; // Metros para cada lado.
-    [SerializeField] private float velocidadeBase = 1.6f;
-    [SerializeField] private float aumentoPorRodada = 0.25f;
     [SerializeField] private float alturaMergulho = 0.85f;
-    [SerializeField] private float distanciaMergulho = 1.35f;
     [SerializeField] private float duracaoMergulho = 0.5f;
 
     private Rigidbody rb;
     private Vector3 centro;
-    private float fase;
-    private float velocidade;
+    private Vector3 posicaoInicial;
     private float fator = 1f;
+    private float atrasoMergulho;
     private float tempoMergulho;
-    private float ladoMergulho;
+    private float origemMergulhoX;
+    private float alvoMergulhoX;
+    private bool mergulhoAgendado;
+    private bool mergulhando;
 
     private void Awake()
     {
         rb = GetComponent<Rigidbody>();
         centro = rb.position;
-        velocidade = velocidadeBase;
+        posicaoInicial = centro;
     }
 
     public void ConfigurarRodada(int rodada)
     {
-        velocidade = velocidadeBase + (rodada - 1) * aumentoPorRodada;
         fator = 1f;
+        mergulhoAgendado = false;
+        mergulhando = false;
+        centro = posicaoInicial;
+        rb.position = centro;
+        transform.position = centro;
     }
 
     public void DefinirFator(float novoFator)
@@ -36,24 +40,45 @@ public class VRGoleiro : MonoBehaviour
         fator = novoFator;
     }
 
-    public void MergulharNaDirecao(Vector3 destinoBola)
+    public void AgendarMergulho(Vector3 destinoBola, float atraso)
     {
-        ladoMergulho = destinoBola.x >= rb.position.x ? 1f : -1f;
-        tempoMergulho = Mathf.Max(0.01f, duracaoMergulho);
+        alvoMergulhoX = Mathf.Clamp(destinoBola.x, centro.x - amplitude, centro.x + amplitude);
+        atrasoMergulho = Mathf.Max(0f, atraso);
+        mergulhoAgendado = true;
+        mergulhando = false;
     }
 
     private void FixedUpdate()
     {
-        fase += Time.fixedDeltaTime * velocidade * fator;
-        Vector3 posicao = centro + Vector3.right * (Mathf.Sin(fase) * amplitude);
-        if (tempoMergulho > 0f)
+        if (mergulhoAgendado)
         {
-            float progresso = 1f - tempoMergulho / Mathf.Max(0.01f, duracaoMergulho);
-            posicao.x = Mathf.Clamp(posicao.x + ladoMergulho * distanciaMergulho * progresso,
-                centro.x - amplitude, centro.x + amplitude);
-            posicao.y += Mathf.Sin(progresso * Mathf.PI) * alturaMergulho;
-            tempoMergulho -= Time.fixedDeltaTime;
+            atrasoMergulho -= Time.fixedDeltaTime;
+            if (atrasoMergulho <= 0f)
+            {
+                mergulhoAgendado = false;
+                mergulhando = true;
+                tempoMergulho = 0f;
+                origemMergulhoX = rb.position.x;
+            }
         }
+
+        if (!mergulhando)
+        {
+            rb.MovePosition(centro);
+            return;
+        }
+
+        tempoMergulho += Time.fixedDeltaTime * Mathf.Max(0.1f, fator);
+        float progresso = Mathf.Clamp01(tempoMergulho / Mathf.Max(0.01f, duracaoMergulho));
+        Vector3 posicao = centro;
+        posicao.x = Mathf.Lerp(origemMergulhoX, alvoMergulhoX, progresso);
+        posicao.y += Mathf.Sin(progresso * Mathf.PI) * alturaMergulho;
         rb.MovePosition(posicao);
+
+        if (progresso >= 1f)
+        {
+            mergulhando = false;
+            centro.x = alvoMergulhoX;
+        }
     }
 }

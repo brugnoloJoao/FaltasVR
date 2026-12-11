@@ -11,6 +11,7 @@ public class VRGazeInteractor : MonoBehaviour
     [SerializeField] private LayerMask interactiveLayers;
 
     private Camera vrCamera;
+    private bool triggerAnterior;
 
     private void Awake()
     {
@@ -19,7 +20,9 @@ public class VRGazeInteractor : MonoBehaviour
 
     private void Update()
     {
-        bool clicked = Api.IsTriggerPressed;
+        bool triggerPressionado = Api.IsTriggerPressed;
+        bool clicked = triggerPressionado && !triggerAnterior;
+        triggerAnterior = triggerPressionado;
 #if UNITY_EDITOR
         clicked |= Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
 #endif
@@ -29,17 +32,16 @@ public class VRGazeInteractor : MonoBehaviour
         if (Physics.Raycast(ray, out RaycastHit hit, maxDistance,
                 interactiveLayers, QueryTriggerInteraction.Collide))
         {
-            PowerUp pu = hit.collider.GetComponentInParent<PowerUp>();
-            if (pu != null)
+            MenuInicialVR menu = MenuInicialVR.Instancia;
+            if (menu != null && menu.ManipularSelecao(hit.collider))
             {
-                pu.Coletar();
                 return;
             }
 
-            VRTeleportPoint ponto = hit.collider.GetComponentInParent<VRTeleportPoint>();
-            if (ponto != null)
+            PowerUp pu = hit.collider.GetComponentInParent<PowerUp>();
+            if (pu != null && FaltaManager.Instance.PodeColetarPowerUps)
             {
-                ponto.Teleport();
+                pu.Coletar();
                 return;
             }
         }

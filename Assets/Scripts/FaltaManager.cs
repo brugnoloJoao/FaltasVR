@@ -5,7 +5,9 @@ using UnityEngine;
 
 public enum EstadoJogo
 {
+    Menu,
     Mirando,
+    EscolhendoPrecisao,
     BolaEmJogo,
     Fim
 }
@@ -18,10 +20,16 @@ public class FaltaManager : MonoBehaviour
     [SerializeField] private VRBola bola;
     [SerializeField] private VRGoleiro goleiro;
     [SerializeField] private Transform gol;
+    [SerializeField] private Transform jogador;
+    [SerializeField] private Renderer limitesCampo;
     [SerializeField] private Transform cameraVR;
     [SerializeField] private TMP_Text placarTexto;
     [SerializeField] private TMP_Text mensagemTexto;
     [SerializeField] private GameObject barreira;
+    [SerializeField] private BarraForcaVR barraForca;
+    [SerializeField] private IndicadorPrecisaoVR indicadorPrecisao;
+    [SerializeField] private MenuInicialVR menuInicial;
+    [SerializeField] private GameObject personagemPersonalizadoPrefab;
 
     [Header("Power-ups")]
     [SerializeField] private GameObject[] powerUpPrefabs;
@@ -29,12 +37,29 @@ public class FaltaManager : MonoBehaviour
 
     [Header("Regras e ajuste fino")]
     [SerializeField] private int totalTentativas = 5;
-    [SerializeField] private float velocidadeBase = 18f;
-    [SerializeField] private float multiplicadorForte = 1.4f;
+    [SerializeField, Min(0f)] private float velocidadeBase = 24f;
+    [SerializeField] private float multiplicadorForte = 3f;
+    [SerializeField, Min(0f), Tooltip("Altura adicional desejada acima do topo do gol no cruzamento, em unidades do mundo do jogo, para o power-up Chute Forte.")]
+    private float margemAlturaAcimaGolChuteForte = 6f;
+    [SerializeField, Min(0f), Tooltip("Antecedência máxima do pulo do goleiro antes da bola chegar ao plano do gol.")]
+    private float antecedenciaMergulhoGoleiro = 0.45f;
     [SerializeField] private float desvioEfeito = 3.5f;
     [SerializeField] private float fatorGoleiroLento = 0.3f;
     [SerializeField] private float tempoMaxBola = 4f;
     [SerializeField] private float pausaEntreChutes = 2f;
+    [Header("Posição aleatória da cobrança")]
+    [SerializeField, Min(0f)] private float distanciaMinimaBatedorGol = 17f;
+    [SerializeField, Min(0f)] private float distanciaMaximaBatedorGol = 23f;
+    [SerializeField, Min(0f)] private float distanciaJogadorBola = 3f;
+    [SerializeField, Min(0f)] private float margemLimiteCampo = 0.75f;
+    [Header("Precisão do chute")]
+    [SerializeField, Min(0f), Tooltip("Desvio horizontal máximo, em unidades Unity, quando a aura está no tamanho máximo.")]
+    private float desvioMaximoHorizontalPrecisao = 2f;
+    [SerializeField, Min(0f), Tooltip("Desvio lateral aleatório adicional do power-up Chute Forte, em unidades Unity.")]
+    private float desvioAdicionalChuteForte = 1f;
+    [Header("Surpresa no chute")]
+    [SerializeField, Range(0f, 1f), Tooltip("Chance de a barra saltar para uma força aleatória no instante do chute.")]
+    private float chancePuloDaForcaNoChute = 0.2f;
 
     private EstadoJogo estado;
     private int tentativa, gols;
@@ -43,6 +68,8 @@ public class FaltaManager : MonoBehaviour
     private bool barreiraDesativada;
     private bool miraAssistida;
     private TipoPowerUp powerUpAtual;
+    private float multiplicadorForcaSelecionado = 1f;
+    private float escalaTempoAntesDoMenu = 1f;
     private readonly List<GameObject> orbes = new List<GameObject>();
 
     private void Awake()
@@ -52,8 +79,101 @@ public class FaltaManager : MonoBehaviour
 
     private void Start()
     {
+        estado = EstadoJogo.Menu;
+        escalaTempoAntesDoMenu = Time.timeScale;
+        Time.timeScale = 0f;
+        placarTexto.gameObject.SetActive(false);
+        mensagemTexto.gameObject.SetActive(false);
+        if (menuInicial != null)
+            menuInicial.DefinirVisibilidade(true);
+        else
+            Debug.LogError("MenuInicialVR não está ligado ao FaltaManager.", this);
+    }
+
+    private void OnDestroy()
+    {
+        if (estado == EstadoJogo.Menu)
+            Time.timeScale = escalaTempoAntesDoMenu;
+    }
+
+    public void IniciarJogo()
+    {
+        IniciarJogo(true, true);
+    }
+
+    public void IniciarJogo(bool usarModeloBarreira, bool usarModeloGoleiro)
+    {
+        if (estado != EstadoJogo.Menu)
+            return;
+
+        if (usarModeloBarreira)
+            AplicarModeloPersonalizado(barreira != null ? barreira.transform : null, true);
+        if (usarModeloGoleiro)
+            AplicarModeloPersonalizado(goleiro != null ? goleiro.transform : null, false);
+
+        if (menuInicial != null)
+            menuInicial.DefinirVisibilidade(false);
+        Time.timeScale = escalaTempoAntesDoMenu;
+        placarTexto.gameObject.SetActive(true);
         Reiniciar();
     }
+
+    private void AplicarModeloPersonalizado(Transform alvo, bool formarBarreira)
+    {
+        if (alvo == null || personagemPersonalizadoPrefab == null)
+        {
+            Debug.LogWarning("O prefab Character do Football Essentials 3D não está configurado; será mantido o modelo clássico.", this);
+            return;
+        }
+
+        Renderer[] renderizadoresAntigos = alvo.GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < renderizadoresAntigos.Length; i++)
+            renderizadoresAntigos[i].enabled = false;
+        MeshFilter[] malhasAntigas = alvo.GetComponentsInChildren<MeshFilter>(true);
+        for (int i = 0; i < malhasAntigas.Length; i++)
+            malhasAntigas[i].sharedMesh = null;
+
+        Transform modelos = alvo.Find("Modelos Football Essentials 3D");
+        if (modelos == null)
+        {
+            GameObject container = new GameObject("Modelos Football Essentials 3D");
+            modelos = container.transform;
+            modelos.SetParent(alvo, false);
+        }
+
+        int quantidade = formarBarreira ? 5 : 1;
+        for (int i = 0; i < quantidade; i++)
+        {
+            GameObject personagem = Instantiate(personagemPersonalizadoPrefab, modelos, false);
+            personagem.name = formarBarreira ? "Jogador da barreira " + (i + 1) : "Goleiro customizável";
+            personagem.transform.localPosition = formarBarreira
+                ? new Vector3((i - 2) * 0.6f, 0f, 0f)
+                : new Vector3(0f, -1f, 0f);
+            personagem.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            personagem.transform.localScale = Vector3.one * (formarBarreira ? 5.3f : 6.3f);
+
+            MonoBehaviour controladorAsset = personagem.GetComponent("Player") as MonoBehaviour;
+            if (controladorAsset != null)
+            {
+                personagem.SendMessage("ChangeCloth", SendMessageOptions.DontRequireReceiver);
+                controladorAsset.enabled = false;
+            }
+
+            CapsuleCollider colisor = personagem.GetComponent<CapsuleCollider>();
+            if (colisor != null)
+                colisor.enabled = false;
+            Rigidbody corpo = personagem.GetComponent<Rigidbody>();
+            if (corpo != null)
+            {
+                corpo.isKinematic = true;
+                corpo.useGravity = false;
+                corpo.detectCollisions = false;
+            }
+
+        }
+    }
+
+    public bool PodeColetarPowerUps => estado == EstadoJogo.Mirando;
 
     // ---------- Fluxo do jogo ----------
     private void Reiniciar()
@@ -73,6 +193,7 @@ public class FaltaManager : MonoBehaviour
         }
 
         bola.Resetar();
+        PosicionarCobrancaAleatoria();
         goleiro.ConfigurarRodada(tentativa);
         SpawnarPowerUps();
         temPowerUp = false;
@@ -83,12 +204,17 @@ public class FaltaManager : MonoBehaviour
         resultadoDefinido = false;
         mensagemTexto.gameObject.SetActive(false);
         estado = EstadoJogo.Mirando;
+        multiplicadorForcaSelecionado = 1f;
+        if (barraForca != null) barraForca.DefinirVisibilidade(true);
+        if (indicadorPrecisao != null) indicadorPrecisao.DefinirVisibilidade(false);
         AtualizarPlacar();
     }
 
     private void FimDeJogo()
     {
         estado = EstadoJogo.Fim;
+        if (barraForca != null) barraForca.DefinirVisibilidade(false);
+        if (indicadorPrecisao != null) indicadorPrecisao.DefinirVisibilidade(false);
         LimparOrbes();
         mensagemTexto.text = $"Fim de jogo!\nVocê fez {gols} de {totalTentativas}\nClique para jogar de novo";
         mensagemTexto.gameObject.SetActive(true);
@@ -98,25 +224,81 @@ public class FaltaManager : MonoBehaviour
     // Chamado pelo VRGazeInteractor quando o clique não coletou um orbe.
     public void AoClicarNoVazio()
     {
-        if (estado == EstadoJogo.Mirando) Chutar();
+        if (estado == EstadoJogo.Mirando) ConfirmarForca();
+        else if (estado == EstadoJogo.EscolhendoPrecisao) Chutar();
         else if (estado == EstadoJogo.Fim) Reiniciar();
     }
 
-    public bool PodeEscolherPosicaoFalta()
+    private void ConfirmarForca()
     {
-        return estado == EstadoJogo.Mirando;
+        multiplicadorForcaSelecionado = barraForca != null ? barraForca.MultiplicadorAtual : 1f;
+        if (barraForca != null) barraForca.DefinirVisibilidade(false);
+        if (indicadorPrecisao != null) indicadorPrecisao.DefinirVisibilidade(true);
+
+        estado = EstadoJogo.EscolhendoPrecisao;
+        mensagemTexto.gameObject.SetActive(false);
+        AtualizarPlacar();
     }
 
-    public void DefinirPosicaoFalta(Vector3 posicao)
+    private void PosicionarCobrancaAleatoria()
     {
-        if (estado == EstadoJogo.Mirando)
-            bola.DefinirPosicaoInicial(posicao);
+        Vector3 direcaoGol = Vector3.ProjectOnPlane(gol.position - bola.transform.position, Vector3.up);
+        if (direcaoGol.sqrMagnitude <= 0.0001f)
+            return;
+
+        direcaoGol.Normalize();
+        Vector3 direcaoAfastamento = -direcaoGol;
+        float distanciaMaxima = distanciaMaximaBatedorGol;
+
+        if (limitesCampo != null)
+        {
+            Bounds limites = limitesCampo.bounds;
+            float limiteX = DistanciaAteLimite(gol.position.x, direcaoAfastamento.x,
+                limites.min.x + margemLimiteCampo, limites.max.x - margemLimiteCampo);
+            float limiteZ = DistanciaAteLimite(gol.position.z, direcaoAfastamento.z,
+                limites.min.z + margemLimiteCampo, limites.max.z - margemLimiteCampo);
+            distanciaMaxima = Mathf.Min(distanciaMaxima, Mathf.Min(limiteX, limiteZ));
+        }
+
+        distanciaMaxima = Mathf.Max(0f, distanciaMaxima);
+        float distanciaMinima = Mathf.Min(distanciaMinimaBatedorGol, distanciaMaxima);
+        float distanciaBatedorGol = Random.Range(distanciaMinima, distanciaMaxima);
+        float distanciaBolaGol = Mathf.Max(0f, distanciaBatedorGol - distanciaJogadorBola);
+
+        Vector3 posicaoBola = gol.position + direcaoAfastamento * distanciaBolaGol;
+        posicaoBola.y = bola.transform.position.y;
+        bola.DefinirPosicaoInicial(posicaoBola);
+
+        if (barreira != null)
+        {
+            BarreiraMovel movimento = barreira.GetComponent<BarreiraMovel>();
+            if (movimento != null)
+                movimento.PrepararCobranca(posicaoBola);
+        }
+
+        if (jogador != null)
+        {
+            Vector3 posicaoJogador = gol.position + direcaoAfastamento * distanciaBatedorGol;
+            posicaoJogador.y = jogador.position.y;
+            jogador.SetPositionAndRotation(posicaoJogador, Quaternion.LookRotation(direcaoGol, Vector3.up));
+        }
+    }
+
+    private static float DistanciaAteLimite(float origem, float direcao, float minimo, float maximo)
+    {
+        if (direcao > 0.0001f) return (maximo - origem) / direcao;
+        if (direcao < -0.0001f) return (minimo - origem) / direcao;
+        return float.PositiveInfinity;
     }
 
     // ---------- Chute ----------
     private void Chutar()
     {
         estado = EstadoJogo.BolaEmJogo;
+        if (barraForca != null) barraForca.DefinirVisibilidade(false);
+        float imprecisao = indicadorPrecisao != null ? indicadorPrecisao.ImprecisaoAtual : 0f;
+        if (indicadorPrecisao != null) indicadorPrecisao.DefinirVisibilidade(false);
+        mensagemTexto.gameObject.SetActive(false);
         resultadoDefinido = false;
         Vector3 origem = bola.transform.position;
 
@@ -130,12 +312,14 @@ public class FaltaManager : MonoBehaviour
         // O power-up armado é consumido neste chute.
         float velocidade = velocidadeBase;
         bool comEfeito = false;
+        bool chuteForte = false;
         if (temPowerUp)
         {
             switch (powerUpAtual)
             {
                 case TipoPowerUp.ChuteForte:
                     velocidade *= multiplicadorForte;
+                    chuteForte = true;
                     break;
                 case TipoPowerUp.Efeito:
                     comEfeito = true;
@@ -161,11 +345,32 @@ public class FaltaManager : MonoBehaviour
             temPowerUp = false;
         }
 
+        float multiplicadorFinal = multiplicadorForcaSelecionado;
+        if (barraForca != null && Random.value < chancePuloDaForcaNoChute)
+            multiplicadorFinal = barraForca.PularNoChute();
+        velocidade *= multiplicadorFinal;
+
         if (miraAssistida)
         {
             alvo.x = Mathf.Clamp(alvo.x, -3.2f, 3.2f);
             alvo.y = Mathf.Clamp(alvo.y, 0.35f, 2.05f);
             miraAssistida = false;
+        }
+
+        // Aura aberta: escolhe aleatoriamente um desvio lateral; a força fica travada.
+        if (indicadorPrecisao != null)
+        {
+            float magnitude = Random.Range(0f, desvioMaximoHorizontalPrecisao) * imprecisao;
+            if (chuteForte)
+                magnitude += Random.Range(0f, desvioAdicionalChuteForte);
+
+            if (magnitude > 0f)
+            {
+                Vector3 direcaoGol = Vector3.ProjectOnPlane(gol.position - origem, Vector3.up).normalized;
+                Vector3 lateral = Vector3.Cross(Vector3.up, direcaoGol).normalized;
+                float lado = Random.value < 0.5f ? -1f : 1f;
+                alvo += lateral * magnitude * lado;
+            }
         }
 
         // Compensa a gravidade para a bola chegar ao ponto mirado.
@@ -181,10 +386,49 @@ public class FaltaManager : MonoBehaviour
             curva = Vector3.left * lado * (2f * desvioEfeito / (tempo * tempo));
         }
 
-        bola.Chutar((mira - origem).normalized * velocidade, curva);
-        goleiro.MergulharNaDirecao(alvo);
+        Vector3 velocidadeChute = (mira - origem).normalized * velocidade;
+        if (chuteForte)
+            velocidadeChute = AjustarChuteForteParaPassarAcimaDoGol(velocidadeChute, origem);
+
+        Vector3 direcaoGolHorizontal = Vector3.ProjectOnPlane(gol.position - origem, Vector3.up).normalized;
+        float velocidadeEmDirecaoGol = Vector3.Dot(Vector3.ProjectOnPlane(velocidadeChute, Vector3.up), direcaoGolHorizontal);
+        float distanciaAtePlanoGol = Vector3.Dot(Vector3.ProjectOnPlane(gol.position - origem, Vector3.up), direcaoGolHorizontal);
+        float tempoAteGol = velocidadeEmDirecaoGol > 0.01f ? distanciaAtePlanoGol / velocidadeEmDirecaoGol : tempo;
+        float antecedencia = Mathf.Min(antecedenciaMergulhoGoleiro, tempoAteGol * 0.5f);
+
+        bola.Chutar(velocidadeChute, curva);
+        goleiro.AgendarMergulho(alvo, Mathf.Max(0f, tempoAteGol - antecedencia));
         AtualizarPlacar();
         StartCoroutine(AcompanharJogada());
+    }
+
+    private Vector3 AjustarChuteForteParaPassarAcimaDoGol(Vector3 velocidadeChute, Vector3 origem)
+    {
+        Vector3 direcaoHorizontal = Vector3.ProjectOnPlane(gol.position - origem, Vector3.up).normalized;
+        float velocidadeHorizontal = Vector3.Dot(Vector3.ProjectOnPlane(velocidadeChute, Vector3.up), direcaoHorizontal);
+        if (velocidadeHorizontal <= 0.01f)
+            return velocidadeChute;
+
+        float distanciaAteGol = Vector3.Dot(Vector3.ProjectOnPlane(gol.position - origem, Vector3.up), direcaoHorizontal);
+        float tempoAteGol = distanciaAteGol / velocidadeHorizontal;
+        if (tempoAteGol <= 0.01f)
+            return velocidadeChute;
+
+        Collider volumeGol = null;
+        Collider[] collidersGol = gol.GetComponentsInChildren<Collider>();
+        for (int i = 0; i < collidersGol.Length; i++)
+        {
+            if (collidersGol[i].CompareTag("Gol"))
+            {
+                volumeGol = collidersGol[i];
+                break;
+            }
+        }
+        float topoGol = volumeGol != null ? volumeGol.bounds.max.y : gol.position.y + 2.4f;
+        float alturaAlvo = topoGol + margemAlturaAcimaGolChuteForte;
+        float velocidadeVerticalNecessaria = (alturaAlvo - origem.y + 0.5f * Physics.gravity.magnitude * tempoAteGol * tempoAteGol) / tempoAteGol;
+        velocidadeChute.y = Mathf.Max(velocidadeChute.y, velocidadeVerticalNecessaria);
+        return velocidadeChute;
     }
 
     private IEnumerator AcompanharJogada()

@@ -24,6 +24,7 @@ public class MenuInicialVR : MonoBehaviour
         public TextMeshProUGUI texto;
         public RectTransform retangulo;
         public float larguraMaxima;
+        public Color corBase;
     }
 
     private readonly List<BotaoMenu> botoes = new List<BotaoMenu>();
@@ -89,8 +90,8 @@ public class MenuInicialVR : MonoBehaviour
                 continue;
             bool selecionado = temSelecao && hit.collider == botao.colisor && botao.colisor.gameObject.activeInHierarchy;
             botao.fundo.color = selecionado
-                ? new Color(0.12f, 0.82f, 0.48f, 1f)
-                : new Color(0.08f, 0.62f, 0.36f, 1f);
+                ? new Color(0.24f, 0.91f, 0.65f, 1f)
+                : botao.corBase;
         }
     }
 
@@ -156,12 +157,12 @@ public class MenuInicialVR : MonoBehaviour
         painel.GetComponent<CanvasScaler>().dynamicPixelsPerUnit = 10f;
 
         paginaInicial = CriarPagina("Pagina Inicial", "FALTAS VR", out cartaoInicial);
-        CriarBotao(paginaInicial.transform, "INICIAR", AcaoBotao.Iniciar, new Vector2(0f, 28f), 360f, 92f);
-        CriarBotao(paginaInicial.transform, "CUSTOMIZÁVEL", AcaoBotao.AbrirCustomizacao, new Vector2(0f, -82f), 440f, 92f);
+        CriarBotao(paginaInicial.transform, "▶   COMEÇAR A JOGAR", AcaoBotao.Iniciar, new Vector2(0f, 5f), 440f, 86f);
+        CriarBotao(paginaInicial.transform, "PERSONALIZAR PARTIDA", AcaoBotao.AbrirCustomizacao, new Vector2(0f, -98f), 440f, 76f);
 
         paginaCustomizacao = CriarPagina("Pagina Customizacao", "CUSTOMIZÁVEL", out cartaoCustomizacao);
-        botaoBarreira = CriarBotao(paginaCustomizacao.transform, "", AcaoBotao.AlternarBarreira, new Vector2(0f, 55f), 580f, 82f);
-        botaoGoleiro = CriarBotao(paginaCustomizacao.transform, "", AcaoBotao.AlternarGoleiro, new Vector2(0f, -42f), 580f, 82f);
+        botaoBarreira = CriarBotao(paginaCustomizacao.transform, "", AcaoBotao.AlternarBarreira, new Vector2(0f, 35f), 580f, 82f);
+        botaoGoleiro = CriarBotao(paginaCustomizacao.transform, "", AcaoBotao.AlternarGoleiro, new Vector2(0f, -62f), 580f, 82f);
         CriarBotao(paginaCustomizacao.transform, "VOLTAR", AcaoBotao.Voltar, new Vector2(-150f, -150f), 260f, 82f);
         CriarBotao(paginaCustomizacao.transform, "JOGAR", AcaoBotao.IniciarCustomizado, new Vector2(150f, -150f), 260f, 82f);
         AtualizarOpcoesCustomizacao();
@@ -179,10 +180,16 @@ public class MenuInicialVR : MonoBehaviour
         paginaRect.anchorMax = Vector2.one;
         paginaRect.offsetMin = paginaRect.offsetMax = Vector2.zero;
 
+        CriarImagem("Moldura " + nome, pagina.transform, Vector2.zero,
+            new Vector2(712f, 452f), new Color(0.17f, 0.82f, 0.59f, 0.9f));
         cartao = CriarImagem("Cartao " + nome, pagina.transform, Vector2.zero,
-            new Vector2(700f, 440f), new Color(0.025f, 0.055f, 0.08f, 0.97f)).rectTransform;
+            new Vector2(700f, 440f), new Color(0.018f, 0.035f, 0.055f, 0.98f)).rectTransform;
+        CriarImagem("Destaque " + nome, pagina.transform, new Vector2(0f, 198f),
+            new Vector2(120f, 5f), new Color(0.20f, 0.92f, 0.66f, 1f));
+        CriarTexto("Kicker " + nome, pagina.transform, "TREINE • AJUSTE • MARQUE",
+            new Vector2(0f, 172f), new Vector2(600f, 30f), 18f).color = new Color(0.47f, 0.77f, 0.72f);
         TextMeshProUGUI label = CriarTexto("Titulo " + nome, pagina.transform, titulo,
-            new Vector2(0f, 155f), new Vector2(620f, 82f), 62f);
+            new Vector2(0f, 112f), new Vector2(620f, 82f), 58f);
         titulos.Add(label.rectTransform);
         return pagina;
     }
@@ -194,7 +201,10 @@ public class MenuInicialVR : MonoBehaviour
         RectTransform rect = objeto.GetComponent<RectTransform>();
         ConfigurarRetangulo(rect, posicao, new Vector2(largura, altura));
         Image imagem = objeto.GetComponent<Image>();
-        imagem.color = new Color(0.08f, 0.62f, 0.36f, 1f);
+        Color corBase = acao == AcaoBotao.Iniciar || acao == AcaoBotao.IniciarCustomizado
+            ? new Color(0.08f, 0.58f, 0.39f, 1f)
+            : new Color(0.10f, 0.16f, 0.21f, 1f);
+        imagem.color = corBase;
         imagem.raycastTarget = false;
         BoxCollider colisor = objeto.GetComponent<BoxCollider>();
         colisor.size = new Vector3(largura, altura, 20f);
@@ -211,7 +221,8 @@ public class MenuInicialVR : MonoBehaviour
             fundo = imagem,
             texto = label,
             retangulo = rect,
-            larguraMaxima = largura
+            larguraMaxima = largura,
+            corBase = corBase
         };
         botoes.Add(botao);
         return botao;

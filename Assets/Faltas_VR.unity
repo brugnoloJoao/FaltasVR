@@ -436,6 +436,80 @@ MonoBehaviour:
   alturaPulo: 1.1
   duracaoPulo: 0.5
   distanciaDeteccaoPulo: 2.5
+--- !u!1001 &312370070
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1372817593}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: 6744a153fee73f64f9d77764c725b6e8, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 0.88265216
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 6744a153fee73f64f9d77764c725b6e8, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 0.88265216
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 6744a153fee73f64f9d77764c725b6e8, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 0.88265216
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 6744a153fee73f64f9d77764c725b6e8, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -0.047998175
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 6744a153fee73f64f9d77764c725b6e8, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.004006982
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 6744a153fee73f64f9d77764c725b6e8, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -1.111906
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 6744a153fee73f64f9d77764c725b6e8, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: -0.01764254
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 6744a153fee73f64f9d77764c725b6e8, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 6744a153fee73f64f9d77764c725b6e8, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: -0.9998444
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 6744a153fee73f64f9d77764c725b6e8, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 6744a153fee73f64f9d77764c725b6e8, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 6744a153fee73f64f9d77764c725b6e8, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: -182.022
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 6744a153fee73f64f9d77764c725b6e8, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 6744a153fee73f64f9d77764c725b6e8, type: 3}
+      propertyPath: m_Name
+      value: Gol Football Goal
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 6744a153fee73f64f9d77764c725b6e8, type: 3}
+--- !u!4 &312370071 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 6744a153fee73f64f9d77764c725b6e8, type: 3}
+  m_PrefabInstance: {fileID: 312370070}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &413436036
 GameObject:
   m_ObjectHideFlags: 0
@@ -1277,7 +1351,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &916111514
 Transform:
   m_ObjectHideFlags: 0
@@ -1389,7 +1463,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1049090767
 Transform:
   m_ObjectHideFlags: 0
@@ -1760,7 +1834,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1077884612}
-  m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+  m_Mesh: {fileID: -2432090755550338912, guid: 779318d370f7abf4284153adabc25bc0, type: 3}
 --- !u!4 &1077884616
 Transform:
   m_ObjectHideFlags: 0
@@ -1770,7 +1844,7 @@ Transform:
   m_GameObject: {fileID: 1077884612}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: -0.1, z: 15}
+  m_LocalPosition: {x: 0, y: -0.1, z: -7.71}
   m_LocalScale: {x: 40, y: 0.2, z: 60}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2001,6 +2075,7 @@ Transform:
   - {fileID: 1935410159}
   - {fileID: 1049090767}
   - {fileID: 916111514}
+  - {fileID: 312370071}
   - {fileID: 1799273441}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -2484,7 +2559,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1831032799
 Transform:
   m_ObjectHideFlags: 0
@@ -2596,7 +2671,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1935410159
 Transform:
   m_ObjectHideFlags: 0
@@ -2778,6 +2853,7 @@ MonoBehaviour:
   indicadorPrecisao: {fileID: 413436043}
   menuInicial: {fileID: 548681818}
   personagemPersonalizadoPrefab: {fileID: 7676349552702976533, guid: b2c23d075945f514a951a58dd9218b13, type: 3}
+  vfxExplosaoBarreira: {fileID: 8221786378522794666, guid: 3b82f991a4778594889872b2a421c825, type: 3}
   powerUpPrefabs:
   - {fileID: 7049513997054903089, guid: ad9f1db2d005f7845bf43ced1aca2c9f, type: 3}
   - {fileID: 5768233746258237252, guid: 25a9b12d5998c334f8662968b2374f64, type: 3}
@@ -2792,7 +2868,6 @@ MonoBehaviour:
   totalTentativas: 5
   velocidadeBase: 24
   multiplicadorForte: 3
-  margemAlturaAcimaGolChuteForte: 6
   antecedenciaMergulhoGoleiro: 0.45
   desvioEfeito: 3.5
   fatorGoleiroLento: 0.3
@@ -2803,7 +2878,7 @@ MonoBehaviour:
   distanciaJogadorBola: 3
   margemLimiteCampo: 0.75
   desvioMaximoHorizontalPrecisao: 2
-  desvioAdicionalChuteForte: 1
+  desvioAdicionalChuteForte: 0.35
   chancePuloDaForcaNoChute: 0.2
 --- !u!1660057539 &9223372036854775807
 SceneRoots:

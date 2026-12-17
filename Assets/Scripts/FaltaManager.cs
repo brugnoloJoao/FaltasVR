@@ -30,6 +30,7 @@ public class FaltaManager : MonoBehaviour
     [SerializeField] private IndicadorPrecisaoVR indicadorPrecisao;
     [SerializeField] private MenuInicialVR menuInicial;
     [SerializeField] private GameObject personagemPersonalizadoPrefab;
+    [SerializeField] private GameObject vfxExplosaoBarreira;
 
     [Header("Power-ups")]
     [SerializeField] private GameObject[] powerUpPrefabs;
@@ -39,8 +40,6 @@ public class FaltaManager : MonoBehaviour
     [SerializeField] private int totalTentativas = 5;
     [SerializeField, Min(0f)] private float velocidadeBase = 24f;
     [SerializeField] private float multiplicadorForte = 3f;
-    [SerializeField, Min(0f), Tooltip("Altura adicional desejada acima do topo do gol no cruzamento, em unidades do mundo do jogo, para o power-up Chute Forte.")]
-    private float margemAlturaAcimaGolChuteForte = 6f;
     [SerializeField, Min(0f), Tooltip("Antecedência máxima do pulo do goleiro antes da bola chegar ao plano do gol.")]
     private float antecedenciaMergulhoGoleiro = 0.45f;
     [SerializeField] private float desvioEfeito = 3.5f;
@@ -56,7 +55,7 @@ public class FaltaManager : MonoBehaviour
     [SerializeField, Min(0f), Tooltip("Desvio horizontal máximo, em unidades Unity, quando a aura está no tamanho máximo.")]
     private float desvioMaximoHorizontalPrecisao = 2f;
     [SerializeField, Min(0f), Tooltip("Desvio lateral aleatório adicional do power-up Chute Forte, em unidades Unity.")]
-    private float desvioAdicionalChuteForte = 1f;
+    private float desvioAdicionalChuteForte = 0.35f;
     [Header("Surpresa no chute")]
     [SerializeField, Range(0f, 1f), Tooltip("Chance de a barra saltar para uma força aleatória no instante do chute.")]
     private float chancePuloDaForcaNoChute = 0.2f;
@@ -71,6 +70,8 @@ public class FaltaManager : MonoBehaviour
     private float multiplicadorForcaSelecionado = 1f;
     private float escalaTempoAntesDoMenu = 1f;
     private readonly List<GameObject> orbes = new List<GameObject>();
+    private Vector3 posicaoLocalPlacar;
+    private Vector3 posicaoLocalMensagem;
 
     private void Awake()
     {
@@ -82,12 +83,37 @@ public class FaltaManager : MonoBehaviour
         estado = EstadoJogo.Menu;
         escalaTempoAntesDoMenu = Time.timeScale;
         Time.timeScale = 0f;
+        posicaoLocalPlacar = placarTexto.transform.localPosition;
+        posicaoLocalMensagem = mensagemTexto.transform.localPosition;
         placarTexto.gameObject.SetActive(false);
         mensagemTexto.gameObject.SetActive(false);
         if (menuInicial != null)
             menuInicial.DefinirVisibilidade(true);
         else
             Debug.LogError("MenuInicialVR não está ligado ao FaltaManager.", this);
+    }
+
+    private void LateUpdate()
+    {
+        if (cameraVR == null)
+            return;
+
+        // Mantém o HUD nivelado e preso à direção horizontal do olhar. Ao inclinar
+        // a cabeça para baixo, os textos não acompanham a rotação até atravessar o chão.
+        Vector3 frenteHorizontal = Vector3.ProjectOnPlane(cameraVR.forward, Vector3.up);
+        if (frenteHorizontal.sqrMagnitude < 0.0001f && jogador != null)
+            frenteHorizontal = Vector3.ProjectOnPlane(jogador.forward, Vector3.up);
+        if (frenteHorizontal.sqrMagnitude < 0.0001f)
+            return;
+
+        Quaternion rotacaoNivelada = Quaternion.LookRotation(frenteHorizontal.normalized, Vector3.up);
+        AtualizarPosicaoHud(placarTexto.transform, posicaoLocalPlacar, rotacaoNivelada);
+        AtualizarPosicaoHud(mensagemTexto.transform, posicaoLocalMensagem, rotacaoNivelada);
+    }
+
+    private void AtualizarPosicaoHud(Transform texto, Vector3 deslocamentoLocal, Quaternion rotacaoNivelada)
+    {
+        texto.SetPositionAndRotation(cameraVR.position + rotacaoNivelada * deslocamentoLocal, rotacaoNivelada);
     }
 
     private void OnDestroy()
@@ -387,48 +413,16 @@ public class FaltaManager : MonoBehaviour
         }
 
         Vector3 velocidadeChute = (mira - origem).normalized * velocidade;
-        if (chuteForte)
-            velocidadeChute = AjustarChuteForteParaPassarAcimaDoGol(velocidadeChute, origem);
-
         Vector3 direcaoGolHorizontal = Vector3.ProjectOnPlane(gol.position - origem, Vector3.up).normalized;
         float velocidadeEmDirecaoGol = Vector3.Dot(Vector3.ProjectOnPlane(velocidadeChute, Vector3.up), direcaoGolHorizontal);
         float distanciaAtePlanoGol = Vector3.Dot(Vector3.ProjectOnPlane(gol.position - origem, Vector3.up), direcaoGolHorizontal);
         float tempoAteGol = velocidadeEmDirecaoGol > 0.01f ? distanciaAtePlanoGol / velocidadeEmDirecaoGol : tempo;
         float antecedencia = Mathf.Min(antecedenciaMergulhoGoleiro, tempoAteGol * 0.5f);
 
-        bola.Chutar(velocidadeChute, curva);
+        bola.Chutar(velocidadeChute, curva, chuteForte);
         goleiro.AgendarMergulho(alvo, Mathf.Max(0f, tempoAteGol - antecedencia));
         AtualizarPlacar();
         StartCoroutine(AcompanharJogada());
-    }
-
-    private Vector3 AjustarChuteForteParaPassarAcimaDoGol(Vector3 velocidadeChute, Vector3 origem)
-    {
-        Vector3 direcaoHorizontal = Vector3.ProjectOnPlane(gol.position - origem, Vector3.up).normalized;
-        float velocidadeHorizontal = Vector3.Dot(Vector3.ProjectOnPlane(velocidadeChute, Vector3.up), direcaoHorizontal);
-        if (velocidadeHorizontal <= 0.01f)
-            return velocidadeChute;
-
-        float distanciaAteGol = Vector3.Dot(Vector3.ProjectOnPlane(gol.position - origem, Vector3.up), direcaoHorizontal);
-        float tempoAteGol = distanciaAteGol / velocidadeHorizontal;
-        if (tempoAteGol <= 0.01f)
-            return velocidadeChute;
-
-        Collider volumeGol = null;
-        Collider[] collidersGol = gol.GetComponentsInChildren<Collider>();
-        for (int i = 0; i < collidersGol.Length; i++)
-        {
-            if (collidersGol[i].CompareTag("Gol"))
-            {
-                volumeGol = collidersGol[i];
-                break;
-            }
-        }
-        float topoGol = volumeGol != null ? volumeGol.bounds.max.y : gol.position.y + 2.4f;
-        float alturaAlvo = topoGol + margemAlturaAcimaGolChuteForte;
-        float velocidadeVerticalNecessaria = (alturaAlvo - origem.y + 0.5f * Physics.gravity.magnitude * tempoAteGol * tempoAteGol) / tempoAteGol;
-        velocidadeChute.y = Mathf.Max(velocidadeChute.y, velocidadeVerticalNecessaria);
-        return velocidadeChute;
     }
 
     private IEnumerator AcompanharJogada()
@@ -438,11 +432,6 @@ public class FaltaManager : MonoBehaviour
             yield return null;
 
         if (!resultadoDefinido) Resolver("Pra fora!");
-        if (barreiraDesativada && barreira != null)
-        {
-            barreira.SetActive(true);
-            barreiraDesativada = false;
-        }
         yield return new WaitForSeconds(pausaEntreChutes);
         ProximaTentativa();
     }
@@ -473,9 +462,33 @@ public class FaltaManager : MonoBehaviour
         Resolver("Defendeu o goleiro!");
     }
 
-    public void RegistrarBarreira()
+    public void RegistrarBarreira(bool superChute, Vector3 pontoImpacto)
     {
-        Resolver("Bateu na barreira!");
+        if (!superChute)
+        {
+            Resolver("Bateu na barreira!");
+            return;
+        }
+
+        if (!Resolver("SUPERCHUTE! A barreira explodiu!"))
+            return;
+
+        if (barreira != null)
+        {
+            barreira.SetActive(false);
+            barreiraDesativada = true;
+        }
+
+        if (vfxExplosaoBarreira == null)
+            return;
+
+        GameObject explosao = Instantiate(vfxExplosaoBarreira, pontoImpacto, Quaternion.identity);
+        ParticleSystem[] particulas = explosao.GetComponentsInChildren<ParticleSystem>();
+        for (int i = 0; i < particulas.Length; i++)
+        {
+            ParticleSystem.MainModule modulo = particulas[i].main;
+            modulo.startColor = new Color(1f, 0.42f, 0.08f, 1f);
+        }
     }
 
     // ---------- Power-ups ----------

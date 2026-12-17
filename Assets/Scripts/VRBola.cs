@@ -7,6 +7,7 @@ public class VRBola : MonoBehaviour
     private Vector3 posInicial;
     private Vector3 curva; // Aceleração lateral do power-up Efeito.
     private bool emJogo;
+    private bool superChute;
 
     private void Awake()
     {
@@ -14,11 +15,12 @@ public class VRBola : MonoBehaviour
         posInicial = transform.position;
     }
 
-    public void Chutar(Vector3 velocidade, Vector3 aceleracaoCurva)
+    public void Chutar(Vector3 velocidade, Vector3 aceleracaoCurva, bool chuteForte)
     {
         rb.linearVelocity = Vector3.zero;
         rb.angularVelocity = Vector3.zero;
         curva = aceleracaoCurva;
+        superChute = chuteForte;
         emJogo = true;
         rb.AddForce(velocidade, ForceMode.VelocityChange);
     }
@@ -27,6 +29,7 @@ public class VRBola : MonoBehaviour
     {
         emJogo = false;
         curva = Vector3.zero;
+        superChute = false;
         rb.linearVelocity = Vector3.zero;
         rb.angularVelocity = Vector3.zero;
         rb.position = posInicial;
@@ -61,7 +64,10 @@ public class VRBola : MonoBehaviour
         if (c.collider.CompareTag("Goleiro"))
             FaltaManager.Instance.RegistrarDefesa();
         else if (c.collider.CompareTag("Barreira"))
-            FaltaManager.Instance.RegistrarBarreira();
+        {
+            Vector3 pontoImpacto = c.contactCount > 0 ? c.GetContact(0).point : transform.position;
+            FaltaManager.Instance.RegistrarBarreira(superChute, pontoImpacto);
+        }
 
         curva = Vector3.zero; // Ao colidir, a curva termina.
     }

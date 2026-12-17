@@ -13,6 +13,145 @@ public static class FaltasSceneSetup
     private const string CardboardScenePath = "Assets/Samples/Google Cardboard XR Plugin for Unity/1.36.0/Hello Cardboard/Scenes/VrMode.unity";
     private const string MaterialFolder = "Assets/Materials";
 
+    [MenuItem("Tools/Faltas VR/Replace Goal With Football Goal")]
+    public static void ReplaceGoalWithFootballGoal()
+    {
+        var scene = SceneManager.GetActiveScene();
+        if (scene.path != ScenePath)
+        {
+            if (scene.isDirty) throw new System.Exception("Salve a cena atual antes de substituir o gol.");
+            scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        }
+
+        var goal = FindRoot(scene, "Gol");
+        var model = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Models/FootballGoal/source/footbal_goal.fbx");
+        if (goal == null || model == null)
+            throw new System.Exception("Gol ou footbal_goal.fbx não encontrado.");
+
+        Transform trigger = goal.transform.Find("GolTrigger");
+        if (trigger == null)
+            throw new System.Exception("GolTrigger não encontrado; o modelo não será trocado.");
+
+        var visualAnterior = new System.Collections.Generic.List<GameObject>();
+        foreach (Transform child in goal.transform)
+            if (child != trigger)
+                visualAnterior.Add(child.gameObject);
+        for (int i = 0; i < visualAnterior.Count; i++)
+            visualAnterior[i].SetActive(false);
+
+        var visualAntigo = goal.GetComponent<GolVisual>();
+        if (visualAntigo != null)
+            Object.DestroyImmediate(visualAntigo);
+
+        var visual = PrefabUtility.InstantiatePrefab(model, scene) as GameObject;
+        if (visual == null)
+            throw new System.Exception("Não foi possível instanciar footbal_goal.fbx.");
+
+        visual.name = "Gol Football Goal";
+        visual.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+        visual.transform.localScale = Vector3.one;
+        var renderers = visual.GetComponentsInChildren<Renderer>(true);
+        if (renderers.Length == 0)
+            throw new System.Exception("O FBX não contém renderizadores.");
+
+        Bounds bounds = renderers[0].bounds;
+        for (int i = 1; i < renderers.Length; i++)
+            bounds.Encapsulate(renderers[i].bounds);
+        if (bounds.size.x <= 0.001f || bounds.size.y <= 0.001f)
+            throw new System.Exception("As dimensões do gol importado são inválidas.");
+
+        float escala = Mathf.Min(7.32f / bounds.size.x, 2.44f / bounds.size.y);
+        if (bounds.size.z > 0.001f)
+            escala = Mathf.Min(escala, 2.8f / bounds.size.z);
+
+        visual.transform.SetParent(goal.transform, false);
+        visual.transform.localScale = Vector3.one * escala;
+        visual.transform.localPosition = new Vector3(
+            -bounds.center.x * escala,
+            -bounds.min.y * escala,
+            -bounds.center.z * escala);
+
+        trigger.SetAsLastSibling();
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene);
+        AssetDatabase.SaveAssets();
+        Debug.Log($"Faltas_VR: gol substituído por footbal_goal.fbx. Dimensões importadas: {bounds.size}; escala aplicada: {escala:0.###}.");
+    }
+
+    [MenuItem("Tools/Faltas VR/Replace Field With Tinker OBJ")]
+    public static void ReplaceFieldWithTinkerObj()
+    {
+        var scene = SceneManager.GetActiveScene();
+        if (scene.path != ScenePath)
+        {
+            if (scene.isDirty) throw new System.Exception("Salve a cena atual antes de substituir o campo.");
+            scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        }
+
+        var field = FindRoot(scene, "Campo");
+        var model = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Models/TinkerCampo.obj");
+        var material = AssetDatabase.LoadAssetAtPath<Material>(MaterialFolder + "/Campo_Verde.mat");
+        if (field == null || model == null || material == null)
+            throw new System.Exception("Campo, modelo TinkerCampo.obj ou material Campo_Verde não encontrado.");
+
+        var modelFilter = model.GetComponentInChildren<MeshFilter>();
+        var fieldFilter = field.GetComponent<MeshFilter>();
+        var fieldRenderer = field.GetComponent<MeshRenderer>();
+        var fieldCollider = field.GetComponent<BoxCollider>();
+        if (modelFilter == null || modelFilter.sharedMesh == null || fieldFilter == null || fieldRenderer == null || fieldCollider == null)
+            throw new System.Exception("A malha ou os componentes do campo não estão configurados.");
+
+        fieldFilter.sharedMesh = modelFilter.sharedMesh;
+        fieldRenderer.sharedMaterial = material;
+        fieldRenderer.enabled = true;
+        field.transform.SetPositionAndRotation(new Vector3(0f, -0.1f, -7.71f), Quaternion.identity);
+        field.transform.localScale = new Vector3(40f, 0.2f, 60f);
+        fieldCollider.center = Vector3.zero;
+        fieldCollider.size = Vector3.one;
+
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene);
+        AssetDatabase.SaveAssets();
+        Debug.Log("Faltas_VR: malha do campo substituída pelo modelo TinkerCampo.obj.");
+    }
+
+    [MenuItem("Tools/Faltas VR/Replace Field With Fabulous Esboo-Migelo STL")]
+    public static void ReplaceFieldWithFabulousEsbooMigeloStl()
+    {
+        var scene = SceneManager.GetActiveScene();
+        if (scene.path != ScenePath)
+        {
+            if (scene.isDirty) throw new System.Exception("Salve a cena atual antes de substituir o campo.");
+            scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        }
+
+        var field = FindRoot(scene, "Campo");
+        var model = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Models/Fabulous Esboo-Migelo.obj");
+        var material = AssetDatabase.LoadAssetAtPath<Material>(MaterialFolder + "/Campo_Verde.mat");
+        if (field == null || model == null || material == null)
+            throw new System.Exception("Campo, modelo Fabulous Esboo-Migelo.obj ou material Campo_Verde não encontrado.");
+
+        var modelFilter = model.GetComponentInChildren<MeshFilter>();
+        var fieldFilter = field.GetComponent<MeshFilter>();
+        var fieldRenderer = field.GetComponent<MeshRenderer>();
+        var fieldCollider = field.GetComponent<BoxCollider>();
+        if (modelFilter == null || modelFilter.sharedMesh == null || fieldFilter == null || fieldRenderer == null || fieldCollider == null)
+            throw new System.Exception("A malha ou os componentes do campo não estão configurados.");
+
+        fieldFilter.sharedMesh = modelFilter.sharedMesh;
+        fieldRenderer.sharedMaterial = material;
+        fieldRenderer.enabled = true;
+        field.transform.SetPositionAndRotation(new Vector3(0f, -0.1f, -7.71f), Quaternion.identity);
+        field.transform.localScale = new Vector3(40f, 0.2f, 60f);
+        fieldCollider.center = Vector3.zero;
+        fieldCollider.size = Vector3.one;
+
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene);
+        AssetDatabase.SaveAssets();
+        Debug.Log("Faltas_VR: malha do campo substituída por Fabulous Esboo-Migelo.stl (convertida para OBJ); material e collider preservados.");
+    }
+
     [MenuItem("Tools/Faltas VR/Build Scene Part 4")]
     public static void Build()
     {
@@ -45,7 +184,7 @@ public static class FaltasSceneSetup
         light.transform.rotation = Quaternion.Euler(50, -30, 0);
 
         var field = GetOrCreatePrimitive(target, "Campo", PrimitiveType.Cube);
-        field.transform.SetPositionAndRotation(new Vector3(0, -0.1f, 15), Quaternion.identity);
+        field.transform.SetPositionAndRotation(new Vector3(0, -0.1f, -7.71f), Quaternion.identity);
         field.transform.localScale = new Vector3(40, 0.2f, 60);
         if (field.GetComponent<Renderer>().sharedMaterial == null) field.GetComponent<Renderer>().sharedMaterial = green;
 
